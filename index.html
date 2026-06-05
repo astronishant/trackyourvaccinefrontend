@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TrackUrVaccine | Karnataka Veterinary Dept.</title>
+    <meta name="description" content="Smart Livestock Vaccination Monitoring & Fraud Detection for the Karnataka Department of Animal Husbandry.">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary: #1a73e8;
+            --primary-hover: #174ea6;
+            --surface: #ffffff;
+            --background: #f1f3f4;
+            --text-main: #202124;
+            --text-secondary: #5f6368;
+            --border: #dadce0;
+            --shadow-sm: 0 1px 2px 0 rgba(60,64,67,.3), 0 1px 3px 1px rgba(60,64,67,.15);
+            --shadow-md: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -1px rgba(0,0,0,.06);
+            --high-risk: #d93025;
+            --warning: #f29900;
+            --safe: #188038;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Roboto', -apple-system, sans-serif; }
+
+        body { background: var(--background); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; }
+
+        /* ---------- Buttons ---------- */
+        .btn {
+            background: var(--primary); color: #fff; border: none;
+            padding: 10px 24px; font-size: .875rem; font-weight: 500;
+            border-radius: 4px; cursor: pointer; text-transform: uppercase;
+            letter-spacing: .5px; transition: background .2s, box-shadow .2s;
+            box-shadow: 0 1px 2px rgba(0,0,0,.1);
+        }
+        .btn:hover { background: var(--primary-hover); box-shadow: var(--shadow-sm); }
+        .btn-outline { background: transparent; color: var(--primary); border: 1px solid var(--border); box-shadow: none; }
+        .btn-outline:hover { background: rgba(26,115,232,.04); border-color: var(--primary); }
+
+        /* ---------- View Engine ---------- */
+        .view-container { display: none; flex: 1; flex-direction: column; width: 100%; }
+        .view-container.active { display: flex; }
+        #app-shell { display: none; flex-direction: column; min-height: 100vh; }
+
+        /* ---------- VIEW A: Login ---------- */
+        #view-login {
+            /* display controlled by .active class */
+            align-items: center; justify-content: center;
+            min-height: 100vh; background: var(--background); padding: 20px;
+        }
+        .login-card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 8px; padding: 40px; width: 100%; max-width: 450px;
+            text-align: center; box-shadow: var(--shadow-md);
+        }
+        .login-card .brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; color: var(--primary); }
+        .login-card h2 { font-weight: 400; font-size: 24px; margin-bottom: 10px; }
+        .login-card p  { color: var(--text-secondary); margin-bottom: 20px; }
+        .input-group { text-align: left; margin-bottom: 20px; }
+        .input-group input {
+            width: 100%; padding: 13px 15px; font-size: 16px;
+            border: 1px solid var(--border); border-radius: 4px; outline: none; transition: border-color .2s;
+        }
+        .input-group input:focus { border-color: var(--primary); border-width: 2px; padding: 12px 14px; }
+        .login-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 30px; }
+
+        /* ---------- Navbar ---------- */
+        nav {
+            background: var(--surface); border-bottom: 1px solid var(--border);
+            padding: 0 24px; height: 64px; display: flex; align-items: center;
+            justify-content: space-between; position: sticky; top: 0; z-index: 1000;
+        }
+        .nav-brand { font-size: 20px; font-weight: 500; color: var(--text-main); display: flex; align-items: center; gap: 8px; cursor: pointer; }
+        .nav-links { display: flex; gap: 8px; align-items: center; }
+        .nav-item {
+            color: var(--text-secondary); text-decoration: none; font-size: 14px;
+            font-weight: 500; cursor: pointer; padding: 8px 16px; border-radius: 4px;
+            transition: background .2s, color .2s;
+        }
+        .nav-item:hover, .nav-item.active { background: rgba(26,115,232,.08); color: var(--primary); }
+
+        /* ---------- VIEW B: Home ---------- */
+        #view-home { background: var(--background); padding-bottom: 60px; }
+        .hero {
+            background: linear-gradient(rgba(255,255,255,.92),rgba(255,255,255,.92)),
+                        url('https://images.unsplash.com/photo-1596733430284-f7437764b1a9?auto=format&fit=crop&w=1600&q=80') center/cover;
+            padding: 80px 20px; text-align: center; border-bottom: 1px solid var(--border);
+        }
+        .hero h1 { font-size: 36px; font-weight: 400; margin-bottom: 16px; }
+        .hero p  { font-size: 18px; color: var(--text-secondary); max-width: 800px; margin: 0 auto; line-height: 1.6; }
+
+        .stats-container {
+            max-width: 1200px; margin: -40px auto 40px; padding: 0 20px;
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(250px,1fr));
+            gap: 20px; position: relative; z-index: 10;
+        }
+        .stat-card {
+            background: var(--surface); padding: 24px; border-radius: 8px;
+            box-shadow: var(--shadow-sm); border: 1px solid var(--border);
+            display: flex; align-items: center; gap: 16px; transition: transform .2s;
+        }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+        .stat-icon {
+            width: 48px; height: 48px; border-radius: 50%;
+            background: rgba(26,115,232,.1); color: var(--primary);
+            display: flex; align-items: center; justify-content: center;
+        }
+        .stat-info h4 { font-size: 28px; font-weight: 500; margin-bottom: 4px; }
+        .stat-info p  { font-size: 14px; color: var(--text-secondary); }
+
+        .content-section { max-width: 1200px; margin: 0 auto; padding: 40px 20px; }
+        .section-title { font-size: 24px; font-weight: 500; margin-bottom: 24px; }
+        .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px,1fr)); gap: 24px; margin-bottom: 60px; }
+        .edu-card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 8px; overflow: hidden; box-shadow: var(--shadow-sm); transition: box-shadow .2s;
+        }
+        .edu-card:hover { box-shadow: var(--shadow-md); }
+        .edu-img { height: 160px; background-size: cover; background-position: center; }
+        .edu-content { padding: 20px; }
+        .edu-content h3 { font-size: 18px; font-weight: 500; margin-bottom: 10px; color: var(--primary); }
+        .edu-content p  { font-size: 14px; line-height: 1.5; color: var(--text-secondary); }
+
+        .launch-banner {
+            background: #e8f0fe; border: 1px solid #c2e0ff;
+            border-radius: 8px; padding: 40px; text-align: center; margin-top: 40px;
+        }
+        .launch-banner h3 { font-size: 24px; font-weight: 400; margin-bottom: 16px; color: var(--primary-hover); }
+
+        /* ---------- VIEW C: Tool ---------- */
+        #view-tool { padding: 40px 20px; max-width: 1400px; margin: 0 auto; }
+        .tool-header { margin-bottom: 30px; }
+        .tool-header h2 { font-size: 28px; font-weight: 400; margin-bottom: 8px; }
+
+        .upload-zone {
+            background: var(--surface); border: 2px dashed var(--border);
+            border-radius: 8px; padding: 60px 20px; text-align: center;
+            cursor: pointer; transition: all .2s; margin-bottom: 40px;
+        }
+        .upload-zone:hover, .upload-zone.dragover { background: #f8fbff; border-color: var(--primary); }
+        .upload-zone svg { width: 64px; height: 64px; fill: var(--primary); margin-bottom: 16px; }
+        #file-input { display: none; }
+
+        /* --- Processing Overlay --- */
+        .processing-overlay {
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+            box-shadow: var(--shadow-md); padding: 60px 40px; text-align: center; margin-bottom: 40px;
+        }
+        .processing-overlay.active { display: flex; }
+        .spinner {
+            width: 48px; height: 48px; border: 4px solid var(--border);
+            border-top-color: var(--primary); border-radius: 50%;
+            animation: spin .8s linear infinite; margin-bottom: 24px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .processing-overlay h3 { font-size: 20px; font-weight: 400; margin-bottom: 12px; }
+        .processing-overlay .progress-track {
+            width: 300px; max-width: 100%; height: 4px; background: var(--border);
+            border-radius: 2px; overflow: hidden; margin-bottom: 32px;
+        }
+        .processing-overlay .progress-fill {
+            height: 100%; width: 0%; background: var(--primary);
+            border-radius: 2px; transition: width .25s linear;
+        }
+        .fact-text {
+            font-size: 14px; color: var(--text-secondary); line-height: 1.6;
+            max-width: 520px; min-height: 44px; opacity: 1; transition: opacity .35s ease;
+        }
+        .fact-text.fade-out { opacity: 0; }
+
+        /* --- Dashboard Results --- */
+        .dashboard-results { display: none; gap: 24px; flex-direction: column; }
+        .data-panel {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 8px; box-shadow: var(--shadow-sm); overflow: hidden;
+        }
+        .panel-header {
+            padding: 16px 24px; border-bottom: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center; background: #f8f9fa;
+        }
+        .panel-header h3 { font-size: 16px; font-weight: 500; }
+        .table-responsive { overflow-x: auto; max-height: 420px; }
+        table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+        th, td { padding: 12px 24px; border-bottom: 1px solid var(--border); font-size: 14px; }
+        th {
+            font-weight: 500; color: var(--text-secondary); position: sticky; top: 0;
+            background: var(--surface); box-shadow: 0 1px 0 var(--border); z-index: 10;
+        }
+        tr:hover td { background: rgba(0,0,0,.02); }
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; display: inline-block; }
+        .badge.high-risk, .badge.overdue { background: #fce8e6; color: var(--high-risk); }
+        .badge.warning, .badge.due-week  { background: #fef7e0; color: var(--warning); }
+        .badge.safe, .badge.upcoming     { background: #e6f4ea; color: var(--safe); }
+
+        /* ---------- Footer ---------- */
+        footer { background: #202124; color: #9aa0a6; padding: 40px 20px; margin-top: auto; }
+        .footer-content { max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 40px; }
+        .footer-section h4 { color: #e8eaed; font-size: 16px; font-weight: 500; margin-bottom: 16px; }
+        .footer-section p  { font-size: 14px; line-height: 1.6; }
+        .footer-section a  { color: #8ab4f8; text-decoration: none; display: block; margin-bottom: 8px; font-size: 14px; }
+        .footer-section a:hover { text-decoration: underline; }
+        .dev-credit {
+            border-top: 1px solid #3c4043; margin-top: 40px; padding-top: 20px;
+            font-size: 13px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px;
+        }
+        .dev-badge {
+            background: #3c4043; color: #e8eaed; padding: 8px 16px;
+            border-radius: 20px; display: inline-flex; flex-direction: column; align-items: center;
+        }
+        .dev-badge strong { color: #8ab4f8; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<!-- ======================== VIEW A : LOGIN ======================== -->
+<div id="view-login" class="view-container active">
+    <div class="login-card">
+        <div class="brand">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="var(--primary)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+            <h2 style="margin:0;color:var(--text-main)">TrackUrVaccine</h2>
+        </div>
+        <h2>Sign in</h2>
+        <p>Department of Animal Husbandry &amp; Veterinary Services</p>
+        <p style="font-size:13px;color:var(--primary);background:#e8f0fe;padding:10px;border-radius:4px;margin-bottom:20px">
+            <strong>Demo Access:</strong><br>Email: admin@trackvax.in<br>Password: admin123
+        </p>
+        <div class="input-group"><input type="email" placeholder="Official Email Address" id="login-email"></div>
+        <div class="input-group"><input type="password" placeholder="Password" id="login-pwd"></div>
+        <div class="login-actions">
+            <button class="btn btn-outline" style="border:none;color:var(--primary)">Forgot password?</button>
+            <button class="btn" onclick="window.performLogin()">Sign In</button>
+        </div>
+    </div>
+</div>
+
+<!-- ======================== APP SHELL ======================== -->
+<div id="app-shell">
+
+    <!-- Navbar -->
+    <nav>
+        <div class="nav-brand" onclick="window.navigateTo('home')">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="var(--primary)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+            TrackUrVaccine
+        </div>
+        <div class="nav-links">
+            <a class="nav-item active" id="nav-home" onclick="window.navigateTo('home')">Home</a>
+            <a class="nav-item" id="nav-tool" onclick="window.navigateTo('tool')">Manage Data</a>
+            <a class="nav-item" onclick="alert('Contact administrator for support.')">Contact</a>
+            <a class="nav-item" style="color:var(--high-risk)" onclick="window.performLogout()">Logout</a>
+        </div>
+    </nav>
+
+    <!-- ==================== VIEW B : HOME ==================== -->
+    <div id="view-home" class="view-container">
+        <div class="hero">
+            <h1>Govt. of Karnataka Veterinary Dept.</h1>
+            <p>Ensuring transparency, combating fraud, and securing the health of rural livestock through automated, intelligent monitoring systems.</p>
+        </div>
+
+        <div class="stats-container">
+            <div class="stat-card">
+                <div class="stat-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg></div>
+                <div class="stat-info"><h4>14,208</h4><p>Records Verified Today</p></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="color:var(--safe);background:#e6f4ea"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></div>
+                <div class="stat-info"><h4>98.2%</h4><p>Compliance Rate</p></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="color:var(--high-risk);background:#fce8e6"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg></div>
+                <div class="stat-info"><h4>241</h4><p>Anomalies Flagged</p></div>
+            </div>
+        </div>
+
+        <div class="content-section">
+            <h2 class="section-title">Critical Livestock Vaccinations</h2>
+            <div class="card-grid">
+                <div class="edu-card">
+                    <div class="edu-img" style="background-image:url('https://images.unsplash.com/photo-1548550023-2bf3c49b6b7a?auto=format&fit=crop&w=600&q=80')"></div>
+                    <div class="edu-content">
+                        <h3>Foot and Mouth Disease (FMD)</h3>
+                        <p>A highly contagious viral disease affecting cattle, swine, and sheep. Regular bi-annual vaccination is mandated to prevent devastating economic losses in rural farming communities.</p>
+                    </div>
+                </div>
+                <div class="edu-card">
+                    <div class="edu-img" style="background-image:url('https://images.unsplash.com/photo-1527153857715-3908f2bae5e8?auto=format&fit=crop&w=600&q=80')"></div>
+                    <div class="edu-content">
+                        <h3>Brucellosis</h3>
+                        <p>A zoonotic infection that causes severe reproductive issues in cattle. Ensuring every female calf is vaccinated helps protect both herd viability and human public health.</p>
+                    </div>
+                </div>
+                <div class="edu-card">
+                    <div class="edu-img" style="background-image:url('https://images.unsplash.com/photo-1605000797499-95a51c5269ae?auto=format&fit=crop&w=600&q=80')"></div>
+                    <div class="edu-content">
+                        <h3>System Integrity</h3>
+                        <p>To combat supply chain fraud, GPS spoofing, and inaccurate logging, TrackUrVaccine algorithmically audits field data to flag impossible scenarios in real-time.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="launch-banner">
+                <h3>Ready to process field data?</h3>
+                <p style="color:var(--text-secondary);margin-bottom:24px">Upload your Excel sheets to generate instant fraud and scheduling alerts.</p>
+                <button class="btn" style="padding:12px 32px;font-size:16px" onclick="window.navigateTo('tool')">Launch TrackUrVaccine Dashboard</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== VIEW C : TOOL ==================== -->
+    <div id="view-tool" class="view-container">
+        <div class="tool-header">
+            <h2>Manage Field Data</h2>
+            <p style="color:var(--text-secondary)">Upload the standard <code style="background:#e8eaed;padding:2px 4px;border-radius:4px">Livestock_Data.xlsx</code> file for instant client-side processing.</p>
+        </div>
+
+        <!-- Upload Zone -->
+        <div id="upload-zone" class="upload-zone" onclick="document.getElementById('file-input').click()">
+            <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.36 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+            <div style="font-size:20px;color:var(--text-main);margin-bottom:8px">Drag &amp; Drop Excel File</div>
+            <div style="color:var(--text-secondary)">or click to browse from your device</div>
+            <input type="file" id="file-input" accept=".xlsx,.xls">
+        </div>
+
+        <!-- Processing Overlay -->
+        <div id="processing-overlay" class="processing-overlay">
+            <div class="spinner"></div>
+            <h3>Analyzing Livestock Data&hellip;</h3>
+            <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+            <p class="fact-text" id="fact-text">Initializing fraud detection engine&hellip;</p>
+        </div>
+
+        <!-- Results Dashboard -->
+        <div id="dashboard-results" class="dashboard-results">
+
+            <!-- Fraud Alerts -->
+            <div class="data-panel">
+                <div class="panel-header">
+                    <h3>&#128680; Fraud Alerts</h3>
+                    <button class="btn btn-outline" id="btn-export-fraud">Download .xlsx</button>
+                </div>
+                <div class="table-responsive">
+                    <table id="fraud-table">
+                        <thead><tr>
+                            <th>Animal ID</th>
+                            <th>Farmer</th>
+                            <th>Village (Assigned &#x2192; GPS)</th>
+                            <th>Score</th>
+                            <th>Risk Level</th>
+                            <th>Detected Flags</th>
+                        </tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Vaccination Schedules -->
+            <div class="data-panel">
+                <div class="panel-header">
+                    <h3>&#128197; Vaccination Schedules</h3>
+                    <button class="btn btn-outline" id="btn-export-vax">Download .xlsx</button>
+                </div>
+                <div class="table-responsive">
+                    <table id="vax-table">
+                        <thead><tr>
+                            <th>Animal ID</th>
+                            <th>Type</th>
+                            <th>Farmer</th>
+                            <th>Vaccine</th>
+                            <th>Last Vaccinated</th>
+                            <th>Next Due</th>
+                            <th>Status</th>
+                        </tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <div class="footer-section">
+                <h4>TrackUrVaccine Platform</h4>
+                <p>Ensuring transparency and health<br>across rural livestock networks.</p>
+            </div>
+            <div class="footer-section">
+                <h4>Quick Links</h4>
+                <a href="#" onclick="window.navigateTo('home');return false">Home</a>
+                <a href="#" onclick="window.navigateTo('tool');return false">Manage Data</a>
+            </div>
+            <div class="footer-section">
+                <h4>Contact Support</h4>
+                <p>For official department queries,<br>reach out to the administration.</p>
+            </div>
+        </div>
+        <div class="dev-credit">
+            <span>System Architecture &amp; Development by</span>
+            <div class="dev-badge">
+                <strong>astronishinngg</strong>
+                <span>nishantyadawad007@gmail.com</span>
+            </div>
+            <span style="color:#5f6368;margin-top:10px">100% Client-Side Processing</span>
+        </div>
+    </footer>
+
+</div><!-- /app-shell -->
+
+<!-- ======================== JAVASCRIPT ======================== -->
+<script>
+(function () {
+
+    /* ============================================================
+       NAVIGATION & AUTH
+       ============================================================ */
+    window.performLogin = function () {
+        try {
+            var email = document.getElementById('login-email').value.trim();
+            var pwd   = document.getElementById('login-pwd').value.trim();
+            if (email === 'admin@trackvax.in' && pwd === 'admin123') {
+                document.getElementById('view-login').style.display = 'none';
+                document.getElementById('view-login').classList.remove('active');
+                document.getElementById('app-shell').style.display = 'flex';
+                window.navigateTo('home');
+            } else {
+                alert("Invalid Credentials!\n\nPlease use the Demo Access credentials:\nEmail: admin@trackvax.in\nPassword: admin123");
+            }
+        } catch (e) { console.error('Login Error:', e); }
+    };
+
+    window.performLogout = function () {
+        try {
+            document.getElementById('app-shell').style.display = 'none';
+            document.getElementById('view-login').style.display = 'flex';
+            document.getElementById('view-login').classList.add('active');
+            document.getElementById('login-email').value = '';
+            document.getElementById('login-pwd').value = '';
+            // reset tool state
+            document.getElementById('upload-zone').style.display = 'block';
+            document.getElementById('dashboard-results').style.display = 'none';
+            document.getElementById('processing-overlay').classList.remove('active');
+        } catch (e) { console.error('Logout Error:', e); }
+    };
+
+    window.navigateTo = function (viewName) {
+        try {
+            document.querySelectorAll('.view-container').forEach(function (v) { v.classList.remove('active'); });
+            document.getElementById('view-' + viewName).classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(function (n) { n.classList.remove('active'); });
+            var navItem = document.getElementById('nav-' + viewName);
+            if (navItem) navItem.classList.add('active');
+            window.scrollTo(0, 0);
+        } catch (e) { console.error('Nav Error:', e); }
+    };
+
+    /* ============================================================
+       ROBUST DATE PARSER
+       Handles: Excel serial numbers, "DD-MM-YYYY", "DD/MM/YYYY",
+                "YYYY-MM-DD", JS-parseable strings, Date objects.
+       ============================================================ */
+    function parseDate(value) {
+        if (value == null || value === '') return null;
+        if (value instanceof Date) return isNaN(value) ? null : value;
+
+        // Excel serial number (raw number or numeric string)
+        if (typeof value === 'number' || /^\d{4,5}(\.\d+)?$/.test(String(value).trim())) {
+            var serial = parseFloat(value);
+            if (serial > 25569 && serial < 100000) {          // 1970‒2173
+                return new Date((serial - 25569) * 86400000);  // Excel epoch offset
+            }
+        }
+
+        var s = String(value).trim();
+
+        // DD-MM-YYYY  or  DD/MM/YYYY
+        var dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        if (dmy) {
+            var a = parseInt(dmy[1], 10), b = parseInt(dmy[2], 10), y = parseInt(dmy[3], 10);
+            if (a > 12) return new Date(y, b - 1, a);   // day > 12 → definitely DD-MM
+            if (b > 12) return new Date(y, a - 1, b);   // month > 12 → MM-DD
+            return new Date(y, b - 1, a);                // default: DD-MM (Indian locale)
+        }
+
+        // YYYY-MM-DD  (ISO)
+        var iso = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+        if (iso) return new Date(parseInt(iso[1], 10), parseInt(iso[2], 10) - 1, parseInt(iso[3], 10));
+
+        // Final fallback
+        var fb = new Date(s);
+        return isNaN(fb) ? null : fb;
+    }
+
+    /** Add days to a Date and return a NEW Date */
+    function addDays(date, days) {
+        var d = new Date(date);
+        d.setDate(d.getDate() + days);
+        return d;
+    }
+
+    /** Trim & normalise keys coming from SheetJS */
+    function sanitizeRow(raw) {
+        var clean = {};
+        Object.keys(raw).forEach(function (k) { clean[k.trim()] = raw[k]; });
+        return clean;
+    }
+
+    /* ============================================================
+       FILE HANDLING & PROCESSING
+       ============================================================ */
+    var fraudExportData = [];
+    var vaxExportData   = [];
+
+    document.addEventListener('DOMContentLoaded', function () {
+
+        // Enter-key on password field
+        var pwdInput = document.getElementById('login-pwd');
+        if (pwdInput) pwdInput.addEventListener('keypress', function (e) { if (e.key === 'Enter') window.performLogin(); });
+
+        var dropZone         = document.getElementById('upload-zone');
+        var fileInput        = document.getElementById('file-input');
+        var dashboardResults = document.getElementById('dashboard-results');
+
+        if (dropZone && fileInput) {
+            ['dragenter','dragover','dragleave','drop'].forEach(function (evt) {
+                dropZone.addEventListener(evt, function (e) { e.preventDefault(); e.stopPropagation(); }, false);
+            });
+            ['dragenter','dragover'].forEach(function (evt) {
+                dropZone.addEventListener(evt, function () { dropZone.classList.add('dragover'); }, false);
+            });
+            ['dragleave','drop'].forEach(function (evt) {
+                dropZone.addEventListener(evt, function () { dropZone.classList.remove('dragover'); }, false);
+            });
+            dropZone.addEventListener('drop', function (e) { handleFiles(e.dataTransfer.files); }, false);
+            fileInput.addEventListener('change', function (e) { handleFiles(e.target.files); }, false);
+        }
+
+        /* ---------- Read Excel ---------- */
+        function handleFiles(files) {
+            if (!files.length) return;
+            var reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    var data = new Uint8Array(e.target.result);
+                    var wb   = XLSX.read(data, { type: 'array', cellDates: false });
+                    var ws   = wb.Sheets[wb.SheetNames[0]];
+                    var rows = XLSX.utils.sheet_to_json(ws, { raw: false, dateNF: 'yyyy-mm-dd' });
+
+                    // Sanitize every row's keys
+                    rows = rows.map(sanitizeRow);
+
+                    console.log('Columns:', Object.keys(rows[0] || {}));
+                    console.log('Row 0:', rows[0]);
+
+                    processData(rows);
+                } catch (err) {
+                    console.error('File processing error:', err);
+                    alert('Failed to parse Excel file. See console for details.');
+                }
+            };
+            reader.readAsArrayBuffer(files[0]);
+        }
+
+        /* ---------- Core Processing ---------- */
+        function processData(data) {
+
+            /* --- Build duplicate-image index --- */
+            var imageCounts = {};
+            data.forEach(function (r) {
+                var img = r['Proof_Image_Name'];
+                if (img) imageCounts[img] = (imageCounts[img] || 0) + 1;
+            });
+
+            fraudExportData = [];
+            vaxExportData   = [];
+
+            var today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            data.forEach(function (row, idx) {
+
+                /* ---- FRAUD ENGINE (exact schema) ---- */
+                var fraudScore   = 0;
+                var fraudReasons = [];
+
+                // Layer 1: GPS Mismatch
+                var assignedVillage = String(row['Assigned_Village'] || '').trim().toLowerCase();
+                var gpsVillage      = String(row['GPS_Village']      || '').trim().toLowerCase();
+                if (assignedVillage && gpsVillage && assignedVillage !== gpsVillage) {
+                    fraudScore += 40;
+                    fraudReasons.push('GPS Mismatch (+40)');
+                }
+
+                // Layer 2: Impossible Speed
+                var vaxCount = parseFloat(row['Vaccination_Count'])   || 0;
+                var timeMins = parseFloat(row['Time_Taken_Minute'])   || 0;
+                if (timeMins > 0 && (vaxCount / timeMins) > 10) {
+                    fraudScore += 20;
+                    fraudReasons.push('Impossible Speed (+20)');
+                }
+
+                // Layer 3: Duplicate Proof Image
+                var proofImg = row['Proof_Image_Name'];
+                if (proofImg && imageCounts[proofImg] > 1) {
+                    fraudScore += 30;
+                    fraudReasons.push('Duplicate Image (+30)');
+                }
+
+                // Layer 4: Expired Vaccine
+                var lastVaxDate = parseDate(row['Last_Vaccination_Date']);
+                var expiryDate  = parseDate(row['Vaccine_Expiry_Date']);
+                if (lastVaxDate && expiryDate && lastVaxDate > expiryDate) {
+                    fraudScore += 50;
+                    fraudReasons.push('Expired Vaccine (+50)');
+                }
+
+                var riskLevel = 'SAFE';
+                if (fraudScore > 50)      riskLevel = 'HIGH RISK';
+                else if (fraudScore > 20) riskLevel = 'WARNING';
+
+                if (fraudScore > 0 && riskLevel !== 'SAFE') {
+                    fraudExportData.push({
+                        Animal_ID:        row['Animal_ID'] || idx + 1,
+                        Farmer_Name:      row['Farmer_Name'] || '-',
+                        Assigned_Village: row['Assigned_Village'] || '-',
+                        GPS_Village:      row['GPS_Village'] || '-',
+                        Fraud_Score:      fraudScore,
+                        Risk_Level:       riskLevel,
+                        Detected_Flags:   fraudReasons.join(', ')
+                    });
+                }
+
+                /* ---- VACCINE SCHEDULING ENGINE ---- */
+                var intervalDays = parseInt(row['Vaccination_Interval_Days'], 10) || 0;
+                var nextDueDate  = null;
+                var vaxStatus    = 'UPCOMING';
+
+                if (lastVaxDate && intervalDays > 0) {
+                    nextDueDate = addDays(lastVaxDate, intervalDays);
+                    nextDueDate.setHours(0, 0, 0, 0);
+                    var diffMs   = nextDueDate.getTime() - today.getTime();
+                    var diffDays = Math.ceil(diffMs / 86400000);
+
+                    if (diffDays < 0)       vaxStatus = 'OVERDUE';
+                    else if (diffDays <= 7) vaxStatus = 'DUE THIS WEEK';
+                } else {
+                    vaxStatus = 'UNKNOWN';
+                }
+
+                vaxExportData.push({
+                    Animal_ID:       row['Animal_ID']    || idx + 1,
+                    Animal_Type:     row['Animal_Type']  || '-',
+                    Farmer_Name:     row['Farmer_Name']  || '-',
+                    Vaccine_Name:    row['Vaccine_Name'] || '-',
+                    Last_Vaccinated: lastVaxDate ? lastVaxDate.toLocaleDateString() : '-',
+                    Next_Due_Date:   nextDueDate ? nextDueDate.toLocaleDateString() : '-',
+                    Status:          vaxStatus
+                });
+            });
+
+            /* Pre-render tables (still hidden behind overlay) */
+            renderFraudTable(fraudExportData);
+            vaxExportData.sort(function (a, b) {
+                var da = new Date(a.Next_Due_Date), db = new Date(b.Next_Due_Date);
+                return (isNaN(da) ? 9e12 : da) - (isNaN(db) ? 9e12 : db);
+            });
+            renderVaxTable(vaxExportData);
+
+            /* --- 12-second Processing Overlay --- */
+            dropZone.style.display = 'none';
+            var overlay      = document.getElementById('processing-overlay');
+            var progressFill = document.getElementById('progress-fill');
+            var factEl       = document.getElementById('fact-text');
+            overlay.classList.add('active');
+
+            var facts = [
+                'Fact: Accurate vaccination tracking prevents large-scale livestock outbreaks like Foot-and-Mouth Disease (FMD).',
+                'Fact: GPS validation ensures veterinary officers are physically present in their assigned Karnataka villages.',
+                'Fact: Administering expired vaccines provides zero immunity to livestock and misuses department resources.',
+                'Fact: The system engine is currently calculating intervals and scanning logs for anomalous injection speeds\u2026'
+            ];
+
+            var factIdx = 0;
+            progressFill.style.width = '0%';
+            factEl.textContent = facts[0];
+
+            // Cycle facts every 3 s
+            var factTimer = setInterval(function () {
+                factEl.classList.add('fade-out');
+                setTimeout(function () {
+                    factIdx = (factIdx + 1) % facts.length;
+                    factEl.textContent = facts[factIdx];
+                    factEl.classList.remove('fade-out');
+                }, 350);
+            }, 3000);
+
+            // Smooth progress bar over 12 s
+            var elapsed = 0;
+            var barTimer = setInterval(function () {
+                elapsed += 200;
+                progressFill.style.width = Math.min((elapsed / 12000) * 100, 100) + '%';
+            }, 200);
+
+            // Reveal dashboard after 12 s
+            setTimeout(function () {
+                clearInterval(factTimer);
+                clearInterval(barTimer);
+                progressFill.style.width = '100%';
+                overlay.classList.remove('active');
+                dashboardResults.style.display = 'flex';
+            }, 12000);
+        }
+
+        /* ---------- Render: Fraud Table ---------- */
+        function renderFraudTable(rows) {
+            var tbody = document.querySelector('#fraud-table tbody');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+            if (!rows.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--safe)">&#9989; No suspicious records found. System clear.</td></tr>';
+                return;
+            }
+            rows.forEach(function (r) {
+                var tr = document.createElement('tr');
+                var cls = r.Risk_Level === 'HIGH RISK' ? 'high-risk' : 'warning';
+                tr.innerHTML =
+                    '<td><strong>' + r.Animal_ID + '</strong></td>' +
+                    '<td>' + r.Farmer_Name + '</td>' +
+                    '<td>' + r.Assigned_Village + ' <br><span style="color:var(--text-secondary);font-size:12px">&#8594; ' + r.GPS_Village + '</span></td>' +
+                    '<td style="font-weight:500">' + r.Fraud_Score + '</td>' +
+                    '<td><span class="badge ' + cls + '">' + r.Risk_Level + '</span></td>' +
+                    '<td style="color:var(--high-risk);font-size:13px">' + r.Detected_Flags + '</td>';
+                tbody.appendChild(tr);
+            });
+        }
+
+        /* ---------- Render: Vaccination Table ---------- */
+        function renderVaxTable(rows) {
+            var tbody = document.querySelector('#vax-table tbody');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+            rows.forEach(function (r) {
+                var tr  = document.createElement('tr');
+                var cls = 'upcoming';
+                if (r.Status === 'OVERDUE')      cls = 'overdue';
+                if (r.Status === 'DUE THIS WEEK') cls = 'due-week';
+                tr.innerHTML =
+                    '<td><strong>' + r.Animal_ID + '</strong></td>' +
+                    '<td>' + r.Animal_Type + '</td>' +
+                    '<td>' + r.Farmer_Name + '</td>' +
+                    '<td>' + r.Vaccine_Name + '</td>' +
+                    '<td>' + r.Last_Vaccinated + '</td>' +
+                    '<td style="font-weight:500">' + r.Next_Due_Date + '</td>' +
+                    '<td><span class="badge ' + cls + '">' + r.Status + '</span></td>';
+                tbody.appendChild(tr);
+            });
+        }
+
+        /* ---------- Export ---------- */
+        var btnFraud = document.getElementById('btn-export-fraud');
+        var btnVax   = document.getElementById('btn-export-vax');
+
+        if (btnFraud) btnFraud.addEventListener('click', function () {
+            if (!fraudExportData.length) { alert('No flagged records to export.'); return; }
+            doExport(fraudExportData, 'Fraud_Alerts.xlsx');
+        });
+        if (btnVax) btnVax.addEventListener('click', function () {
+            if (!vaxExportData.length) return;
+            doExport(vaxExportData, 'Vaccination_Alerts.xlsx');
+        });
+
+        function doExport(arr, name) {
+            try {
+                var ws = XLSX.utils.json_to_sheet(arr);
+                var wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Data');
+                XLSX.writeFile(wb, name);
+            } catch (e) { console.error('Export error:', e); }
+        }
+    });
+})();
+</script>
+</body>
+</html>
